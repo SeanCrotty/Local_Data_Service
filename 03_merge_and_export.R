@@ -21,6 +21,15 @@ message("Loading ACS data...")
 acs   <- readRDS("data/acs_texas_tracts.rds")
 message("  ", nrow(acs), " tracts with geometry")
 
+# Ensure tract name column exists as NAME for downstream logic
+if (!"NAME" %in% names(acs)) {
+  fallback_name_col <- intersect(c("NAMELSAD", "NAM", "name", "namelsad"), names(acs))
+  if (length(fallback_name_col) == 0) {
+    stop("ACS data missing tract name field (expected NAME/NAMELSAD/NAM). Re-run 01_download_acs.R.")
+  }
+  acs <- acs %>% mutate(NAME = .data[[fallback_name_col[1]]])
+}
+
 message("Loading LODES data...")
 lodes <- readRDS("data/lodes_texas_tracts.rds")
 message("  ", nrow(lodes), " employment records")

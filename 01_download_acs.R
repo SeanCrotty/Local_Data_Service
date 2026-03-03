@@ -148,12 +148,26 @@ message("Download complete. ", nrow(acs_raw), " tracts retrieved.")
 # tidycensus wide output appends E (estimate) and M (margin of error) to names
 # =============================================================================
 
+# Standardize tract name column across tidycensus/tigris variants
+# Some versions expose NAME, others NAMELSAD.
+name_col <- intersect(c("NAME", "NAMELSAD"), names(acs_raw))
+if (length(name_col) == 0) {
+  stop("Could not find a tract name column (expected NAME or NAMELSAD).")
+}
+name_col <- name_col[1]
+
 # Keep only estimate columns for now (drop MOE for cleaner mapping dataset)
 # You can keep MOE columns if you want uncertainty visualization later
 acs_clean <- acs_raw %>%
-  select(GEOID, NAME, geometry, ends_with("E")) %>%
+  select(GEOID, all_of(name_col), geometry, ends_with("E")) %>%
+  rename(NAME = all_of(name_col)) %>%
   rename_with(~ str_remove(.x, "E$"), ends_with("E")) %>%
   rename_with(~ str_remove(.x, "^B[0-9]+_[0-9]+|^C[0-9]+_[0-9]+"), everything())
+
+# Protect against NAME being transformed to NAM by the trailing-E cleanup
+if (!"NAME" %in% names(acs_clean) && "NAM" %in% names(acs_clean)) {
+  acs_clean <- acs_clean %>% rename(NAME = NAM)
+}
 
 # Use the named vector to get clean column names
 # (tidycensus already uses our named vector keys as column names in wide output)
@@ -257,8 +271,15 @@ message("Columns: ", ncol(acs_final))
 message("Rows (tracts): ", nrow(acs_final))
 
 # Quick sanity check — Tarrant County tracts
-tarrant_check <- acs_final %>%
-  filter(str_detect(NAME, "Tarrant")) %>%
-  select(GEOID, NAME, total_pop, unemployment_rate, median_hh_income)
-message("\nTarrant County sample (", nrow(tarrant_check), " tracts):")
-print(head(tarrant_check, 5))
+name_col_final <- intersect(c("NAME", "NAMELSAD"), names(acs_final))
+if (length(name_col_final) == 0) {
+  message("\nTarrant County sample skipped: no tract name column found.")
+} else {
+  name_col_final <- name_col_final[1]
+  tarrant_check <- acs_final %>%
+    filter(str_detect(.data[[name_col_final]], "Tarrant")) %>%
+    mutate(NAME = .data[[name_col_final]]) %>%
+    select(GEOID, NAME, total_pop, unemployment_rate, median_hh_income)
+  message("\nTarrant County sample (", nrow(tarrant_check), " tracts):")
+  print(head(tarrant_check, 5))
+}

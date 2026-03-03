@@ -108,6 +108,8 @@ html_content <- paste0('<!DOCTYPE html>
 
   <!-- Turf.js (client-side spatial analysis — polygon intersection) -->
   <script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+  <!-- html2canvas (capture report panel as PNG infographic) -->
+  <script src="https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -435,7 +437,10 @@ html_content <- paste0('<!DOCTYPE html>
       <div id="report-output">
         <div class="placeholder">Draw a polygon on the map to generate a report for that area.</div>
       </div>
-      <button id="export-btn" onclick="exportReport()" style="display:none">⬇ Export CSV</button>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button id="export-btn" onclick="exportReport()" style="display:none; flex:1;">⬇ Export CSV</button>
+        <button id="export-infographic-btn" onclick="exportInfographicFromDraw()" style="display:none; flex:1;">🖼 Export Infographic</button>
+      </div>
     </div>
 
     <!-- Tab 3: Upload Boundary -->
@@ -451,7 +456,10 @@ html_content <- paste0('<!DOCTYPE html>
           Upload a boundary file to generate a report for that area.
         </div>
       </div>
-      <button id="upload-export-btn" onclick="exportUploadReport()" style="display:none; width:100%; margin-top:8px">⬇ Export CSV</button>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button id="upload-export-btn" onclick="exportUploadReport()" style="display:none; flex:1;">⬇ Export CSV</button>
+        <button id="upload-export-infographic-btn" onclick="exportInfographicFromUpload()" style="display:none; flex:1;">🖼 Export Infographic</button>
+      </div>
     </div>
   </div>
 </div>
@@ -801,10 +809,15 @@ document.getElementById("clear-btn").addEventListener("click", () => {
   document.getElementById("draw-btn").classList.remove("active");
   document.getElementById("draw-btn").textContent = "✏ Draw Area";
   document.getElementById("report-output").innerHTML = \'<div class="placeholder">Draw a polygon on the map to generate a report for that area.</div>\';
+  document.getElementById("upload-report-output").innerHTML = \'<div class="placeholder" style="color:#556; font-style:italic; text-align:center; padding:20px;">Upload a boundary file to generate a report for that area.</div>\';
   document.getElementById("export-btn").style.display = "none";
+  document.getElementById("export-infographic-btn").style.display = "none";
+  document.getElementById("upload-export-btn").style.display = "none";
+  document.getElementById("upload-export-infographic-btn").style.display = "none";
   map.getSource("upload-boundary") && map.removeLayer("upload-boundary-fill") && map.removeLayer("upload-boundary-outline") && map.removeSource("upload-boundary");
   hideStatus();
   window._reportData = null;
+  window._uploadReportData = null;
 });
 
 map.on("draw.create", generateDrawReport);
@@ -857,6 +870,7 @@ function generateDrawReport(e) {
   const reportHTML = buildReport(intersecting.map(f => f.properties), "Drawn Area");
   document.getElementById("report-output").innerHTML = reportHTML;
   document.getElementById("export-btn").style.display = "block";
+  document.getElementById("export-infographic-btn").style.display = "block";
   window._reportData = intersecting.map(f => f.properties);
   switchTab("draw-tab");
 }
@@ -966,6 +980,14 @@ function exportUploadReport() {
   downloadCSV(window._uploadReportData, "edo_report_uploaded_boundary.csv");
 }
 
+function exportInfographicFromDraw() {
+  exportInfographic("report-output", "edo_report_drawn_area_infographic.png");
+}
+
+function exportInfographicFromUpload() {
+  exportInfographic("upload-report-output", "edo_report_uploaded_boundary_infographic.png");
+}
+
 function downloadCSV(data, filename) {
   const keys = Object.keys(data[0]).filter(k => k !== "geometry");
   const header = keys.join(",");
@@ -983,6 +1005,26 @@ function downloadCSV(data, filename) {
   a.href = URL.createObjectURL(blob);
   a.download = filename;
   a.click();
+}
+
+async function exportInfographic(containerId, filename) {
+  const container = document.getElementById(containerId);
+  if (!container || container.querySelector(".placeholder")) return;
+
+  showStatus("Rendering infographic...");
+  try {
+    const canvas = await html2canvas(container, {
+      backgroundColor: "#0a1e35",
+      scale: 2,
+      useCORS: true
+    });
+    const link = document.createElement("a");
+    link.href = canvas.toDataURL("image/png");
+    link.download = filename;
+    link.click();
+  } finally {
+    hideStatus();
+  }
 }
 
 // ============================================================================
@@ -1060,9 +1102,20 @@ function loadBoundary(geojson, filename) {
     });
 
     hideStatus();
+    if (intersecting.length === 0) {
+      document.getElementById("upload-report-output").innerHTML =
+        \'<div class="placeholder">No tracts found in uploaded boundary. Zoom to the area and try again.</div>\';
+      document.getElementById("upload-export-btn").style.display = "none";
+      document.getElementById("upload-export-infographic-btn").style.display = "none";
+      window._uploadReportData = null;
+      switchTab("upload-tab");
+      return;
+    }
+
     const reportHTML = buildReport(intersecting.map(f => f.properties), filename.replace(".geojson","").replace(".json",""));
     document.getElementById("upload-report-output").innerHTML = reportHTML;
     document.getElementById("upload-export-btn").style.display = "block";
+    document.getElementById("upload-export-infographic-btn").style.display = "block";
     window._uploadReportData = intersecting.map(f => f.properties);
     switchTab("upload-tab");
   }, 800); // small delay to let tiles load after fitBounds

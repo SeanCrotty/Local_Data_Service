@@ -126,15 +126,27 @@ local file requests for security):
 # In Terminal, navigate to your output folder:
 cd /path/to/your/project/output
 
-# Start a simple local server:
-python3 -m http.server 8080
+# Install a local server that supports HTTP Range requests:
+python3 -m pip install --user rangehttpserver
+
+# Start the range-capable server:
+python3 -m RangeHTTPServer 8080
 
 # Then open in browser:
 # http://localhost:8080
 ```
 
-This simulates what your web server does and lets you verify everything works
-before uploading.
+PMTiles requires byte-range responses. If your local server returns `200 OK` for
+`.pmtiles` requests instead of `206 Partial Content`, map data will often fail to
+render.
+
+Optional quick check:
+
+```bash
+curl -I -H "Range: bytes=0-99" http://localhost:8080/texas_tracts.pmtiles
+```
+
+You should see `206 Partial Content`.
 
 ---
 
@@ -171,6 +183,7 @@ Once live, share the URL with each group. They can:
 - Use the **Draw Area** tool to trace their service zone
 - Get an instant demographic + employment report
 - Click **Export CSV** to download tract-level data for their area
+- Click **Export Infographic** to download the summary report as a PNG image
 - Upload a GeoJSON boundary file if they already have their zone digitized
 
 ### Providing GeoJSON boundaries to groups
