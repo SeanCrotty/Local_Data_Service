@@ -23,7 +23,7 @@ server and edit the `PMTILES_URL` line at the top of `05_build_map.R`:
 
 ```r
 # Example — replace with your actual URL:
-PMTILES_URL <- "https://faculty.tcu.edu/yourusername/edo-map/texas_tracts.pmtiles"
+PMTILES_URL <- "https://personal.tcu.edu/seancrotty/edo-map/texas_tracts.pmtiles"
 ```
 
 Then re-run `05_build_map.R` so the URL is baked into `index.html`.

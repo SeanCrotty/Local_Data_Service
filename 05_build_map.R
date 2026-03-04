@@ -27,7 +27,7 @@ dir.create("output", showWarnings = FALSE)
 # During local testing, use: "texas_tracts.pmtiles"  (same folder as index.html)
 # After uploading to your academic site:
 #   "https://your.tcu.edu/path/to/texas_tracts.pmtiles"
-PMTILES_URL <- "texas_tracts.pmtiles"
+PMTILES_URL <- "https://personal.tcu.edu/seancrotty/edo-map/texas_tracts.pmtiles"
 
 # Map initial view (Fort Worth)
 MAP_CENTER_LNG <- -97.3308
